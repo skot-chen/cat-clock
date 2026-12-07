@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cat Clock — 两只桌面猫，两个城市的时间</title>
+<meta name="description" content="Two cats live on your desktop and show the time in two cities, and remind you when it's time to call. Windows + macOS.">
+<link rel="icon" href="img/fawn-walk-0.png">
+<style>
+  :root { --paper:#FFF8EC; --card:#FFFDF8; --line:#E6D3B8; --line2:#F1E4D2; --ink:#5B4232; --soft:#8C7462; --accent:#C9733F; --accent2:#B5612F; --lilac:#6A5F86; --sky:#D7E4F0; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.6 "Segoe UI","Microsoft YaHei UI","PingFang SC",-apple-system,system-ui,sans-serif; }
+  .wrap { max-width:920px; margin:0 auto; padding:0 20px; }
+  a { color:var(--accent2); }
+  .lang { position:fixed; top:14px; right:16px; z-index:5; background:var(--card); border:1px solid var(--line); color:var(--ink); border-radius:999px; padding:5px 14px; font:600 13px/1 inherit; font-family:inherit; cursor:pointer; }
+  .lang:hover { border-color:var(--accent); }
+
+  header { text-align:center; padding:56px 0 8px; }
+  .logo { height:84px; display:block; margin:0 auto 6px; }
+  h1 { font-size:40px; margin:0; letter-spacing:.01em; }
+  .tag { font-size:18px; color:var(--soft); margin:6px 0 14px; }
+  .badges { display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin-bottom:22px; }
+  .badge { font-size:12px; border:1px dashed var(--line); border-radius:6px; padding:2px 8px; color:var(--soft); background:var(--card); }
+  .badge b { color:var(--ink); }
+  .btns { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+  .btn { display:inline-flex; align-items:center; gap:6px; text-decoration:none; border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:12px; padding:10px 20px; font-weight:600; }
+  .btn:hover { border-color:var(--accent); }
+  .btn.main { background:var(--accent); border-color:var(--accent2); color:#fff; }
+  .btn.main:hover { background:var(--accent2); }
+  .note { font-size:13px; color:var(--soft); margin-top:10px; }
+
+  /* live stage */
+  .stage { position:relative; height:240px; margin:34px 0 6px; border-radius:18px; background:linear-gradient(#E3ECF5, var(--sky)); border:1px solid #C9D8E6; overflow:hidden; }
+  .stage::after { content:""; position:absolute; left:0; right:0; bottom:0; height:34px; background:#C7D6E5; border-top:1px solid #B7C8DA; }
+  .cat { position:absolute; bottom:22px; width:280px; cursor:pointer; z-index:1; transition:bottom .15s; }
+  .cat img { width:100%; display:block; pointer-events:none; user-select:none; }
+  .cat.flip img { transform:scaleX(-1); }
+  .cat .t { position:absolute; left:0; right:0; text-align:center; pointer-events:none; line-height:1.05; }
+  .cat .t b { display:block; font-size:34px; font-weight:800; }
+  .cat .t small { display:block; font-size:12px; font-weight:700; opacity:.85; }
+  .cat.fawn .t { color:#A8582A; }
+  .cat.lilac .t { color:var(--lilac); }
+  .cat .z { position:absolute; font-weight:800; color:#8E86B4; letter-spacing:4px; display:none; animation:zz 2.4s infinite; }
+  .cat.sleep .z { display:block; }
+  .cat.hop { bottom:44px; }
+  @keyframes zz { 0%,100% { opacity:.4; transform:translateY(0); } 50% { opacity:1; transform:translateY(-6px); } }
+  .stage .hint { position:absolute; left:14px; top:10px; font-size:12px; color:#6F829A; z-index:2; }
+  .caption { text-align:center; font-size:13px; color:var(--soft); }
+
+  section { padding:34px 0 6px; }
+  h2 { font-size:22px; margin:0 0 14px; padding-bottom:6px; border-bottom:1px dashed var(--line); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
+  .card h3 { margin:0 0 4px; font-size:16px; }
+  .card p { margin:0; color:var(--soft); font-size:14px; }
+  .card .ic { font-size:22px; }
+  .shot { width:100%; border-radius:14px; border:1px solid var(--line); display:block; }
+  ol.steps { list-style:none; padding:0; margin:0; counter-reset:s; display:grid; gap:12px; }
+  ol.steps li { counter-increment:s; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px 14px 54px; position:relative; }
+  ol.steps li::before { content:counter(s); position:absolute; left:16px; top:14px; width:26px; height:26px; border-radius:50%; background:var(--accent); color:#fff; font-weight:700; text-align:center; line-height:26px; font-size:14px; }
+  ol.steps h3 { margin:0 0 2px; font-size:16px; }
+  ol.steps p { margin:0; font-size:14px; color:var(--soft); }
+  code, pre { font-family:Consolas,"SF Mono",Menlo,monospace; font-size:13px; }
+  code { background:#F6EBDA; border-radius:5px; padding:1px 5px; color:var(--ink); }
+  pre { background:#4A3528; color:#FBEFDD; border-radius:12px; padding:12px 14px; overflow:auto; margin:10px 0 0; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  td { padding:10px 14px; border-bottom:1px solid var(--line2); font-size:14px; vertical-align:top; }
+  tr:last-child td { border-bottom:0; }
+  td:first-child { font-weight:700; white-space:nowrap; width:1%; }
+  ul.tips { margin:14px 0 0; padding-left:20px; color:var(--soft); font-size:14px; }
+  footer { text-align:center; color:var(--soft); font-size:13px; padding:34px 0 48px; border-top:1px dashed var(--line); margin-top:34px; }
+  #toTop { position:fixed; right:18px; bottom:18px; width:44px; height:44px; border-radius:50%; border:1px solid var(--accent2); background:var(--accent); color:#fff; font-size:20px; cursor:pointer; opacity:0; pointer-events:none; transition:opacity .2s; box-shadow:0 4px 12px rgba(91,66,50,.25); }
+  #toTop.on { opacity:1; pointer-events:auto; }
+  @media (max-width:600px) {
+    h1 { font-size:32px; }
+    .stage { height:180px; }
+    .cat { width:150px; }
+    .cat .t b { font-size:23px; }
+  }
+</style>
+</head>
+<body>
+<button class="lang" id="langBtn" type="button">EN</button>
+
+<header class="wrap">
+  <img class="logo" src="img/fawn-walk-0.png" alt="">
+  <h1>Cat Clock</h1>
+  <p class="tag" data-en="Two cats on your desktop, each showing one city's time.">两只桌面猫，各自显示一个城市的时间。</p>
+  <div class="badges">
+    <span class="badge"><b>Windows</b> 10 / 11</span>
+    <span class="badge"><b>macOS</b> Intel + Apple Silicon</span>
+    <span class="badge">release <b id="ver">v0.1.1</b></span>
+    <span class="badge"><b>Tauri</b> · Rust · JS</span>
+  </div>
+  <div class="btns">
+    <a class="btn main" id="dlWin" href="https://github.com/skot-chen/cat-clock/releases/latest" data-en="Download for Windows">下载 Windows 版</a>
+    <a class="btn main" id="dlMac" href="https://github.com/skot-chen/cat-clock/releases/latest" data-en="Download for macOS">下载 macOS 版</a>
+    <a class="btn" href="https://github.com/skot-chen/cat-clock" data-en="GitHub repo">GitHub 仓库</a>
+  </div>
+  <p class="note" data-en="Free for personal use · not code-signed (see Quick start) · about 16 MB">个人免费使用 · 安装包没有签名（见下面「快速开始」）· 约 16 MB</p>
+
+  <div class="stage" id="stage">
+    <span class="hint" data-en="Live: click a cat">实时演示：点一下猫</span>
+    <div class="cat lilac" id="catB"><span class="z">z z z</span><img alt="lilac cat"><div class="t"><b>--:--</b><small></small></div></div>
+    <div class="cat fawn" id="catA"><span class="z">z z z</span><img alt="fawn cat"><div class="t"><b>--:--</b><small></small></div></div>
+  </div>
+  <p class="caption" id="cap"></p>
+</header>
+
+<main class="wrap">
+  <section>
+    <h2 data-en="Features">特性</h2>
+    <div class="grid">
+      <div class="card"><div class="ic">🕰️</div><h3 data-en="Two cities, two cats">两个城市，两只猫</h3><p data-en="Each cat wears its city's time. When its person should be asleep, it lies down and sleeps.">每只猫身上是一个城市的时间。它的主人该睡觉时，它就趴下睡觉。</p></div>
+      <div class="card"><div class="ic">🐾</div><h3 data-en="Alive">会动</h3><p data-en="They walk, run, rest and lie down. Click: hop and meow. Rub with the mouse: purr and hearts.">会走、会跑、会趴下。点一下会跳起来喵一声；用鼠标摸它会呼噜、冒爱心。</p></div>
+      <div class="card"><div class="ic">💞</div><h3 data-en="Together">一起玩</h3><p data-en="They greet nose to nose, cuddle up, and chase each other. They never walk through each other.">会碰鼻子打招呼、挨着睡、互相追着跑，不会穿过对方。</p></div>
+      <div class="card"><div class="ic">⏰</div><h3 data-en="Call reminders">通话提醒</h3><p data-en="Set a reminder in either city's time. The cat runs to the middle of the screen and meows until you click Stop.">用任一城市的时间设提醒。到点猫会跑到屏幕中间叫，直到你点「停止」（或 5 分钟后再提醒）。</p></div>
+      <div class="card"><div class="ic">🖱️</div><h3 data-en="Out of the way">不挡操作</h3><p data-en="Clicks go straight through to your apps, except on the cats themselves.">除了点在猫身上，其他地方的点击都直接穿过去，不影响你用电脑。</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 data-en="On a real desktop">实际效果</h2>
+    <img class="shot" src="screenshot.png" alt="Two cats on the desktop: the lilac cat sleeps, the fawn cat is awake" loading="lazy">
+    <p class="caption" data-en="Left: it is night in that city, so the cat sleeps. Right: daytime, the cat walks around.">左边那只的城市是晚上，所以在睡觉；右边是白天，在走来走去。</p>
+  </section>
+
+  <section>
+    <h2 data-en="Quick start">快速开始</h2>
+    <ol class="steps">
+      <li><h3 data-en="Download">下载安装</h3>
+        <p data-en="Windows: run the <code>-setup.exe</code>. If you see “Windows protected your PC”, click <b>More info → Run anyway</b>.">Windows：运行 <code>-setup.exe</code>。如果出现「Windows 已保护你的电脑」，点 <b>更多信息 → 仍要运行</b>。</p>
+        <p data-en="macOS: open the <code>.dmg</code> and drag Cat Clock to Applications. The first time, go to <b>System Settings → Privacy &amp; Security → Open Anyway</b>.">macOS：打开 <code>.dmg</code>，把 Cat Clock 拖进「应用程序」。第一次打开时，到 <b>系统设置 → 隐私与安全性</b> 里点「仍要打开」。</p></li>
+      <li><h3 data-en="Pick two cities">选两个城市</h3>
+        <p data-en="Double-click a cat (or click the tray / menu-bar icon). Set each cat's city, time zone and awake hours.">双击猫（或点任务栏 / 菜单栏的小图标）打开设置，给两只猫各选城市、时区和醒着的时间。</p></li>
+      <li><h3 data-en="Add a reminder">加一个提醒</h3>
+        <p data-en="Type a time, choose whose time it is, add a short note (“call!”). Done — the cats take it from there.">填时间、选按哪边的时间、写一句备注（比如「打电话！」），剩下交给猫。</p></li>
+    </ol>
+    <p class="note" style="text-align:left" data-en="macOS says the app is “damaged”? Run this once in Terminal:">macOS 提示「已损坏」？在终端里运行一次：</p>
+    <pre>xattr -cr "/Applications/Cat Clock.app"</pre>
+  </section>
+
+  <section>
+    <h2 data-en="Everyday use">日常用法</h2>
+    <table>
+      <tr><td data-en="Click">单击</td><td data-en="The cat hops and meows">猫跳一下，喵一声</td></tr>
+      <tr><td data-en="Double-click">双击</td><td data-en="Open settings: reminders, cities, awake hours, size, sound">打开设置：提醒、城市、醒着的时间、大小、声音</td></tr>
+      <tr><td data-en="Drag">拖动</td><td data-en="Put the cat anywhere; it stays where you drop it">把猫放到任何地方，放下后就待在那里</td></tr>
+      <tr><td data-en="Rub">来回摸</td><td data-en="Purr and hearts">呼噜声 + 爱心</td></tr>
+      <tr><td data-en="Tray icon">托盘图标</td><td data-en="Settings, show / hide, quit">设置、显示 / 隐藏、退出</td></tr>
+    </table>
+    <ul class="tips">
+      <li data-en="Want real meows? Put WAV files named <code>meow-fawn-1.wav</code>, <code>meow-lilac-1.wav</code> … into the app's <code>sounds</code> folder and restart.">想用真实猫叫？把 <code>meow-fawn-1.wav</code>、<code>meow-lilac-1.wav</code> 这样命名的 WAV 放进程序的 <code>sounds</code> 文件夹，然后重启。</li>
+      <li data-en="Settings stay on your computer. Nothing is uploaded.">设置只存在你自己的电脑上，不上传任何东西。</li>
+    </ul>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p data-en="A small hand-made tool. Problems or ideas? Open an <a href='https://github.com/skot-chen/cat-clock/issues'>issue on GitHub</a>.">个人手搓的小工具，有问题或想法请到 GitHub 提 <a href="https://github.com/skot-chen/cat-clock/issues">Issue</a>。</p>
+  <p data-en="Cat pictures made by the author with Google Gemini · purr sound CC0 (Freesound #639255) · PolyForm Noncommercial 1.0.0">猫的图片由作者用 Google Gemini 制作 · 呼噜声 CC0（Freesound #639255）· PolyForm Noncommercial 1.0.0 许可</p>
+</footer>
+
+<button id="toTop" type="button" aria-label="Back to top">↑</button>
+
+<script>
+(() => {
+  // ---- language ----
+  const nodes = [...document.querySelectorAll('[data-en]')];
+  nodes.forEach((n) => { n.dataset.zh = n.innerHTML; });
+  const qs = new URLSearchParams(location.search).get('lang');
+  let lang = qs === 'en' || qs === 'zh' ? qs : (localStorage.getItem('cc_lang') || (/^zh/i.test(navigator.language) ? 'zh' : 'en'));
+  const t = (zh, en) => (lang === 'en' ? en : zh);
+  const btn = document.getElementById('langBtn');
+  function applyLang() {
+    nodes.forEach((n) => { n.innerHTML = lang === 'en' ? n.dataset.en : n.dataset.zh; });
+    document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+    document.title = t('Cat Clock — 两只桌面猫，两个城市的时间', 'Cat Clock — two desktop cats, two cities');
+    btn.textContent = lang === 'en' ? '中文' : 'EN';
+    tick();
+  }
+  btn.onclick = () => { lang = lang === 'en' ? 'zh' : 'en'; localStorage.setItem('cc_lang', lang); applyLang(); };
+
+  // ---- download links: newest release assets ----
+  fetch('https://api.github.com/repos/skot-chen/cat-clock/releases/latest').then((r) => r.ok && r.json()).then((rel) => {
+    if (!rel || !rel.assets) return;
+    const find = (re) => rel.assets.find((a) => re.test(a.name));
+    const exe = find(/setup\.exe$/i), dmg = find(/\.dmg$/i);
+    if (exe) document.getElementById('dlWin').href = exe.browser_download_url;
+    if (dmg) document.getElementById('dlMac').href = dmg.browser_download_url;
+    if (rel.tag_name) document.getElementById('ver').textContent = rel.tag_name;
+  }).catch(() => {});
+
+  // ---- live stage: Shanghai + the visitor's own time ----
+  const here = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const otherZone = here === 'Asia/Shanghai' ? 'Europe/Amsterdam' : here;
+  const cats = [
+    { el: document.getElementById('catA'), name: 'fawn', zone: 'Asia/Shanghai', city: () => t('上海', 'Shanghai'), top: 0.40, x: 0.62, dir: -1 },
+    { el: document.getElementById('catB'), name: 'lilac', zone: otherZone, city: () => (otherZone === here ? t('你这里', 'Your time') : 'Amsterdam'), top: 0.39, x: 0.12, dir: 1 },
+  ];
+  const hm = (zone) => new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+  const awake = (zone) => { const h = +hm(zone).slice(0, 2); return h >= 8 && h < 23; };
+  const stage = document.getElementById('stage');
+  let frame = 0;
+  cats.forEach((c) => {
+    c.imgs = [0, 1, 2, 3].map((i) => `img/${c.name}-walk-${i}.png`);
+    c.lie = `img/${c.name}-lie-6.png`;
+    [...c.imgs, c.lie].forEach((s) => { new Image().src = s; });
+    c.el.onclick = () => {
+      c.el.classList.add('hop');
+      setTimeout(() => c.el.classList.remove('hop'), 220);
+      c.pause = Date.now() + 1200;
+    };
+  });
+
+  function tick() {
+    cats.forEach((c) => {
+      c.el.querySelector('.t b').textContent = hm(c.zone);
+      c.el.querySelector('.t small').textContent = c.city();
+    });
+    const a = cats.map((c) => awake(c.zone));
+    document.getElementById('cap').textContent = a[0] && a[1]
+      ? t('两边都醒着——现在适合通话 ☎', 'Both are awake — a good time to call ☎')
+      : t('有一边在睡觉，等它醒了再打电话', 'Someone is asleep — call a bit later');
+  }
+
+  function step() {
+    const W = stage.clientWidth;
+    frame = (frame + 1) % 4;
+    cats.forEach((c) => {
+      const w = c.el.offsetWidth;
+      const sleep = !awake(c.zone);
+      c.el.classList.toggle('sleep', sleep);
+      const img = c.el.querySelector('img');
+      const lbl = c.el.querySelector('.t');
+      const z = c.el.querySelector('.z');
+      if (sleep) {
+        img.src = c.lie;
+        lbl.style.top = (c.top + 0.12) * 100 + '%';
+        z.style.top = '18%'; z.style.left = c.dir > 0 ? '64%' : '20%';
+      } else if (!(c.pause > Date.now())) {
+        img.src = c.imgs[frame];
+        c.x += c.dir * 0.012;
+        const max = 1 - w / W;
+        if (c.x < 0) { c.x = 0; c.dir = 1; } else if (c.x > max) { c.x = max; c.dir = -1; }
+        lbl.style.top = c.top * 100 + '%';
+      }
+      // the art faces left; flip when walking right
+      c.el.classList.toggle('flip', c.dir > 0);
+      c.el.style.left = c.x * W + 'px';
+    });
+    // never walk through each other: turn both around when they meet
+    const [A, B] = cats;
+    const ax = A.x * W, bx = B.x * W, wa = A.el.offsetWidth;
+    if (Math.abs(ax - bx) < wa * 0.75) {
+      const sa = A.el.classList.contains('sleep'), sb = B.el.classList.contains('sleep');
+      if (!sa) A.dir = ax > bx ? 1 : -1;
+      if (!sb) B.dir = ax > bx ? -1 : 1;
+    }
+  }
+
+  applyLang();
+  step();
+  setInterval(step, 180);
+  setInterval(tick, 10000);
+
+  // ---- back to top ----
+  const top = document.getElementById('toTop');
+  addEventListener('scroll', () => top.classList.toggle('on', scrollY > 500), { passive: true });
+  top.onclick = () => scrollTo({ top: 0, behavior: 'smooth' });
+})();
+</script>
+</body>
+</html>
